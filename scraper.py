@@ -1,5 +1,6 @@
 import asyncio
 import json
+import argparse
 from playwright.async_api import async_playwright
 from bs4 import BeautifulSoup
 
@@ -10,7 +11,8 @@ async def get_page_content(url):
         page = await browser.new_page()
         try:
             await page.goto(url, wait_until='networkidle')
-            await page.wait_for_timeout(5000) # Wait for dynamic content
+            # Wait for the main match container to appear, which is more reliable than a fixed timeout
+            await page.wait_for_selector("div[class*='event__match']", timeout=30000)
             content = await page.content()
             await browser.close()
             return content
@@ -70,7 +72,7 @@ def parse_matches(html):
 
     return scraped_data
 
-def save_data_to_json(data, filename="matches.json"):
+def save_data_to_json(data, filename):
     """Saves the scraped data to a JSON file."""
     if not data:
         print("No data to save.")
@@ -83,12 +85,16 @@ def save_data_to_json(data, filename="matches.json"):
 
 async def main():
     """Main function to run the scraper."""
+    parser = argparse.ArgumentParser(description="Scrape match data from flashscore.fr.")
+    parser.add_argument("--output", default="matches.json", help="Name of the output JSON file (default: matches.json)")
+    args = parser.parse_args()
+
     url = "https://www.flashscore.fr"
     html_content = await get_page_content(url)
     if html_content:
         print("Successfully fetched page content with Playwright.")
         matches_data = parse_matches(html_content)
-        save_data_to_json(matches_data)
+        save_data_to_json(matches_data, args.output)
 
 if __name__ == "__main__":
     asyncio.run(main())
